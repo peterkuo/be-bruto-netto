@@ -53,3 +53,11 @@
 - `calc.js`：純計算邏輯（零 DOM 依賴），導出 `LAW_META`、`YEAR_RULES`、`isLawReviewDue`、`parseEuroToCents`、`evaluatePayroll`。
 - `tools/icons.mjs`：已置換為比利時薪資階梯條紋客製圖示（`icons/app-180.png`, `192`, `512`）。
 - 本機提交已完成於 `main` 分支，等待 GH 發布員建立遠端倉、推送與發布。
+
+## GitHub 發布紀錄（GH 發布員）
+- **發布時間**：2026-12-27T18:17:56.831Z
+- **GitHub 儲存庫**：https://github.com/peterkuo/be-bruto-netto（Public，分支 `main`）
+- **Pages 來源**：`main` 根目錄（`/`）
+- **正式網址**：https://peterkuo.github.io/be-bruto-netto/
+- **發布版號**：v001
+- **公關佇列**：已透過 `publish-app.mjs be-bruto-netto --sync --queue` 投遞至 `webApps` 待合批收錄。
