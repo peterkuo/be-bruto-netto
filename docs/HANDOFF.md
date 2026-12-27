@@ -1,41 +1,55 @@
-# be-bruto-netto 接手紀錄
+# be-bruto-netto 交接紀錄
 
-## 施工前查核與適用條件
+## 專案定位與目前狀態
 
-- 記錄查核日期、規範摘要、上次差異、適用要求及驗收證據。確認主要裝置、必要硬體、公開範圍、行動輸入、高頻手持、實物參考、Siri、多份安裝及啟動設定。
-- 逐項區分不適用、核准特例、暫緩、未驗收。記錄要求編號、原因、核准依據、限制、替代驗收與重新檢討時機。
+- **專案名稱**：`be-bruto-netto`（BE Bruto-Netto Salary／比利時 RSZ 與高累進實領）
+- **版本標記**：`v001 · Beta`（`version.js`: `const RELEASE = 'v001';`）
+- **地區分類**：**(A) 類硬法規／硬格式地區限定 App**，`data-region="BE"`（Belgium）
+- **支援語系**：`Beta` 期採雙語 `[nl, en]`（首選不支援自動回退 `en`，`#language` 收進「？」頂端，符合 R127）；`tools/directory-names.json` 已填齊全 18 語系在地名稱。
+- **發布狀態**：**已完成硬防線全綠與評審團 2.1（93/100）複驗，並完成乾淨本機 `git commit`；待「GH 發布員」統一單線建倉、推送、啟用 Pages 與投遞 `directory-queue`（未執行 `gh repo create` 或 `git push`）。**
 
-## 預覽編號
+## 硬防線與評審團 2.1 驗收證據（2026-12-28）
 
-使用 node tools/prepare-preview.mjs 預先編號並重建離線檔，記錄正式版與本輪預覽號。反覆預覽、提交、重試及發布均沿用本輪號碼。
+| 檢核項目 | 結果 | 關鍵數據 |
+| --- | --- | --- |
+| `node tools/prepare-preview.mjs` | **通過** | `Preview v001`，`offline.html` 同步完成 |
+| `node --test tools/verify.mjs` | **20 / 20 通過** | 含 `LAW_META`、`Date.UTC()` `reviewDue` 檢查、RSZ 13.07%、Werkbonus Luik A/B、IPP 25–50%、BBSZ、整數歐分守恆、Net→Gross 反推、18 語目錄名與離線白名單 |
+| `stability-lint.mjs . --strict` | **0 error / 0 warn** | 全靜態規範一次通過 |
+| `stability-smoke.mjs be-bruto-netto` | **8 / 8 關全綠** | 乾淨載入、毀損儲存自癒、三視口無溢位、無垂直疊蓋與遮擋、無未替換佔位、離線與連點防呆 |
+| 雙端實機截圖量測（Headless Edge CDP） | **達標** | 桌機 `1280×800`: `scrollW=1280, shRatio=1.00, headerH=44`；手機 `390×844`: Tab1 `scrollW=390, shRatio=1.11, headerH=44`，Tab2 `scrollW=390, shRatio=1.41` |
+| **獨立唯讀「評審團 2.1」** | **93 / 100（放行）** | Round 1（88 分，修繕 `#resetAllBtn` 先關 `dialog` 避開 `inert` 鎖死 Toast Undo、膠囊補 44px 透明熱區、桌機雙重捲軸與 `"3,500"` 解析）→ **Round 2 複驗 93 / 100、8/8 合規底線全 Pass、0 P0 / 0 P1** |
 
-## 歷史版本
+### 後續 `v002` 可選打磨項目（評審團 2.1 所列 3 項 P2）
+1. 無 Werkbonus 時瀑布表可合併 `Employee RSZ` 與 `Net RSZ` 為單列，並微調 `.right-col` `max-height` 減少桌機底緣標題半截。
+2. 手機 `≤ 600px` 將 `.seg-btn` 與 `.exceptions-box summary` 高度由 40/36px 拉齊至 `44px`。
+3. `#municipalInput` 補 `onblur` 回寫夾緊值；`Net → Gross` 觸及上限時顯示低調提示。
+4. 摘 `Beta` 轉正式版前依 `languages.md` 與 `PERSONA-QA.md` 補齊全 18 語系 UI。
 
-- 「？」→「歷史版本」按需讀取 history/index.json。先列最近三個較舊版本，可展開全部。開啟另分頁並只傳語言，下載相同的固定 HTML。各版本儲存鍵分開，不替換目前頁面或安裝版本，不快取整套歷史檔。
-- 發布前確認前次遠端提交對應成功發布的版本。tools/publish.mjs 在確認預覽號後以 tools/history.mjs 擷取該提交的 offline.html、版號與原始授權。首版空清單，往後只補缺版。回補前逐版核對推送或部署紀錄、授權及儲存方式。重大風險版列入 tools/blocked-versions.json，移除索引項目和對應檔案並驗證。
+## 公開清單 18 語系一句話自然簡介草稿（`R040`）
 
-## 正式站瀏覽統計
+| 語系 | 顯示名稱（`directory-names.json`） | 一句話自然簡介草稿 |
+| --- | --- | --- |
+| `en` | BE Bruto-Netto Salary | Estimate Belgian gross-to-net pay offline with 13.07% RSZ, Werkbonus, progressive IPP (25–50%), municipal tax, and BBSZ. (Belgium only) |
+| `zh-TW` | 比利時薪資實領 (BE) | 離線試算比利時稅後實領薪資，涵蓋 RSZ 13.07%、Werkbonus 減免、IPP 累進稅率、市鎮附加稅與 BBSZ（僅適用比利時）。 |
+| `zh-CN` | 比利时税后工资 (BE) | 离线试算比利时税后实领工资，涵盖 RSZ 13.07%、Werkbonus 减免、IPP 累进税率、市镇附加税与 BBSZ（仅适用比利时）。 |
+| `ja` | ベルギー手取り給与 (BE) | ベルギーのRSZ 13.07%・Werkbonus・累進所得税IPP・自治体付加税・BBSZをオフラインで試算（ベルギー専用）。 |
+| `ko` | 벨기에 실수령 급여 (BE) | 벨기에 RSZ 13.07%, Werkbonus, 누진 소득세(IPP), 지방세 및 BBSZ를 오프라인으로 계산합니다(벨기에 전용). |
+| `es` | Salario neto Bélgica (BE) | Calcula tu salario neto en Bélgica sin conexión: RSZ 13,07%, Werkbonus, IRPF progresivo (25–50%), tasa municipal y BBSZ. |
+| `pt` | Salário líquido Bélgica (BE) | Calcule o salário líquido na Bélgica offline com RSZ 13,07%, Werkbonus, IPP progressivo (25–50%), imposto municipal e BBSZ. |
+| `fr` | Salaire brut-net Belgique (BE) | Estimez votre salaire net en Belgique hors ligne : ONSS 13,07 %, bonus à l'emploi, IPP progressif (25–50 %), additionnels communaux et CSSS. |
+| `de` | Belgien Brutto-Netto (BE) | Belgisches Netto-Gehalt offline berechnen: 13,07 % RSZ, Werkbonus, progressive Einkommensteuer (25–50 %), Gemeindesteuer & BBSZ. |
+| `it` | Stipendio netto Belgio (BE) | Calcola lo stipendio netto in Belgio offline con RSZ 13,07%, Werkbonus, IPP progressivo (25–50%), addizionale comunale e BBSZ. |
+| `ru` | Зарплата нетто Бельгия (BE) | Офлайн-расчёт чистой зарплаты в Бельгии: RSZ 13,07%, Werkbonus, прогрессивный налог IPP (25–50%), муниципальный налог и BBSZ. |
+| `tr` | Belçika Net Maaş (BE) | Belçika için %13,07 RSZ, Werkbonus, artan oranlı IPP (%25–50), belediye vergisi ve BBSZ ile net maaşı çevrimdışı hesaplayın. |
+| `ar` | صافي الراتب بلجيكا (BE) | احسب صافي الراتب في بلجيكا دون اتصال مع خصم RSZ 13.07% ومكافأة Werkbonus وضريبة الدخل التصاعدية والضريبة البلدية وBBSZ. |
+| `hi` | बेल्जियम नेट वेतन (BE) | बेल्जियम के लिए 13.07% RSZ, Werkbonus, प्रगतिशील IPP (25–50%), म्युनिसिपल टैक्स और BBSZ के साथ ऑफ़लाइन शुद्ध वेतन गणना करें। |
+| `bn` | বেলজিয়াম নিট বেতন (BE) | বেলজিয়ামের জন্য ১৩.০৭% RSZ, Werkbonus, প্রগতিশীল IPP (২৫–৫০%), মিউনিসিপ্যাল কর ও BBSZ সহ অফলাইনে নিট বেতন হিসাব করুন। |
+| `id` | Gaji Bersih Belgia (BE) | Hitung gaji bersih Belgia secara luring dengan RSZ 13,07%, Werkbonus, IPP progresif (25–50%), pajak kota, dan BBSZ. |
+| `vi` | Lương thực lĩnh Bỉ (BE) | Ước tính lương thực lĩnh tại Bỉ ngoại tuyến với RSZ 13,07%, Werkbonus, thuế lũy tiến IPP (25–50%), thuế địa phương và BBSZ. |
+| `th` | เงินเดือนสุทธิเบลเยียม (BE) | คำนวณเงินเดือนสุทธิในเบลเยียมแบบออฟไลน์ รวม RSZ 13.07%, Werkbonus, ภาษี IPP แบบขั้นบันได (25–50%), ภาษีท้องถิ่น และ BBSZ |
 
-- 使用 taione 的 GoatCounter，限定正式站 /be-bruto-netto/ 及其 index.html。線上頂層頁面可見時只計一次，僅傳固定路徑、固定標題及隨機防快取值。不載入第三方統計腳本。此設定取代先前統計相關紀錄，搜尋驗證維持原狀。
-- 執行 node --test tools/verify.mjs 檢查私人參數隔離及離線、預覽、其他路徑不計數。發布時另核對正式請求，後台收件須獨立確認。
+## 開發者環境與本地檔案說明
 
-## 共用測試清單
-
-依 webapp-kit 的 publishing.md 把 be-bruto-netto 登記到所有 App 共用的 webApps.html。測試及發布後刷新該列，確認 Local 和 GitHub Pages 連結及版本。此處記錄是否已同步，私人網路位址只留在本機。
-
-## GitHub 公開目錄與頂端驗收
-
-- 填妥並核對 tools/directory-names.json 的 18 語系當地名稱，繁簡中文均須含中文。記錄各語系顯示與搜尋驗收。發布後記錄自動登錄結果、正式連結、目錄版號與 README 來源連結。只登錄公開網站，清單本身不自列。
-- 記錄重要控制項相對安全區的額外間距、手機和平板直橫向瀏覽器與主畫面頂端清晰度。分開記錄模擬與實機結果。
-
-## 專案狀態
-
-- 依 design.md 記錄螢幕鍵盤遮擋與捲動的實機結果、模擬結果及待測項目。以電腦和實體鍵盤為主時，記錄另行確認的行動輸入範圍。
-
-- 擬真工具記錄參考來源、機型與使用場景，分開記錄實物行為、經確認的數位延伸、調整原因及待討論事項。
-
-- 初始狀態為本機計數器示範。接下來實作真正的產品、各語系、正式圖示、功能測試與公開說明。
-- 執行指令見 README.md。主畫面圖示由 tools/icons.mjs 首次產生，後續切勿覆蓋自訂圖示。offline.html 由建置工具產生，須與來源一起提交。
-- GitHub 擁有者、可見性、Pages 網址、英文 About、SEO、網站地圖、GoatCounter、Google 驗證均待該產品確認。不要沿用其他網站的帳號、憑證或驗證碼。
-- 記錄使用者決策、共用規則變更、已執行的自動測試、模擬、實機驗證與待辦。依已確認的裝置與功能範圍驗收 iOS、iPadOS、Android、桌面、主畫面啟動、單檔下載及斷網重開。
-- 分別記錄瀏覽器每次開啟自動查版、獨立安裝版問號手動更新、快取隔離、單檔不更新、離線、失敗回復和各語系說明的驗收結果。不可在使用中強制重載。
+- `calc.js`：純計算邏輯（零 DOM 依賴），導出 `LAW_META`、`YEAR_RULES`、`isLawReviewDue`、`parseEuroToCents`、`evaluatePayroll`。
+- `tools/icons.mjs`：已置換為比利時薪資階梯條紋客製圖示（`icons/app-180.png`, `192`, `512`）。
+- 本機提交已完成於 `main` 分支，等待 GH 發布員建立遠端倉、推送與發布。

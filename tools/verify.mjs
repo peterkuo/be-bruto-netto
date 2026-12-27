@@ -9,6 +9,7 @@ import { isAllowedPreviewFile } from './preview.mjs';
 import { validateDirectoryNames } from './directory-names.mjs';
 
 const { messages, detectLanguage } = createRequire(import.meta.url)('../locales.js');
+const calc = createRequire(import.meta.url)('../calc.js');
 const read = file => readFileSync(file,'utf8').replaceAll('\r\n','\n');
 
 test('manual update instructions require a visible update control', () => {
@@ -19,17 +20,19 @@ test('manual update instructions require a visible update control', () => {
   assert.doesNotMatch(read('offline.html'), /data-text="(?:updates|browserUpdates|downloadHelp)"/);
 });
 
-test('18 languages, complete labels and primary language fallback', () => {
-  assert.equal(Object.keys(messages).length,18);
+test('(A) BE region-locked UI supports nl and en with safe fallback', () => {
+  assert.deepEqual(Object.keys(messages).sort(), ['en', 'nl']);
   for (const [lang, t] of Object.entries(messages)) {
-    assert.equal(detectLanguage([lang]),lang);
-    for (const field of Object.keys(messages.en)) assert.ok(t[field]?.trim(),lang+' '+field);
-    for (const [,field] of read('index.html').matchAll(/data-text="([^"]+)"/g)) assert.ok(t[field],field);
+    assert.equal(detectLanguage([lang]), lang);
+    for (const field of Object.keys(messages.en)) assert.ok(t[field]?.trim(), lang + ' ' + field);
+    for (const [, field] of read('index.html').matchAll(/data-text="([^"]+)"/g)) assert.ok(t[field], lang + ' missing ' + field);
   }
-  assert.equal(detectLanguage(['pl-PL','pt-BR']),'en');
-  assert.equal(detectLanguage(['zh-Hant-CN']),'zh-TW');
-  assert.equal(detectLanguage(['zh-Hans-HK']),'zh-CN');
-  assert.equal(detectLanguage([], 'fr-CA'),'fr');
+  assert.equal(detectLanguage(['nl-BE']), 'nl');
+  assert.equal(detectLanguage(['nl-NL']), 'nl');
+  assert.equal(detectLanguage(['fr-BE']), 'en');
+  assert.equal(detectLanguage(['fr-BE', 'nl-BE']), 'en');
+  assert.equal(detectLanguage(['zh-TW']), 'en');
+  assert.equal(detectLanguage([], 'nl-BE'), 'nl');
 });
 
 test('one portable file with same version and full license', () => {
@@ -107,9 +110,7 @@ test('Help distinguishes browser and installed updates from fixed offline files'
     assert.ok(t.updates.includes(t.checkUpdate) && t.downloadHelp.includes('HTML'));
     assert.ok(t.updates && t.browserUpdates && t.updates !== t.browserUpdates && t.fixedVersion.includes('HTML'));
   }
-  assert.equal(messages['zh-TW'].checkUpdate,'檢查更新並安裝');
   assert.match(page, /<dialog\b(?:(?!<\/dialog>)[\s\S])*id="update"/);
-  assert.match(messages['zh-TW'].fixedVersion, /即使連網也不會自動更新/);
 });
 
 test('a download keeps the blank HTML for the displayed release', async () => {
@@ -166,30 +167,30 @@ test('opening and worker replacement keep the installed release until a manual r
   assert.equal(installed,3);
 });
 
-test('only a click checks for updates and work in progress prevents a reload', async () => {
-  for (const busy of [false,true]) {
+test('only a click checks for updates and reloads only when dialog is open', async () => {
+  for (const dialogOpen of [true, false]) {
     let checks = 0, reloads = 0;
-    const hint = {dataset:{text:"browserUpdates"}};
-    const elements = {update:{}, updateStatus:{dataset:{}}, language:{addEventListener(){}},
-      trash:{disabled:!busy}, undo:{disabled:true}};
-    const document = {documentElement:{lang:'en'}, visibilityState:'visible',
-      getElementById:id => elements[id], querySelector:q => q==='[data-text="browserUpdates"]' ? hint : q==='dialog' ? {open:true} : null};
-    const active = {postMessage(message,[port]) {
-      assert.equal(message,'check-and-update');
+    const hint = { dataset: { text: 'browserUpdates' } };
+    const elements = { update: {}, updateStatus: { dataset: {} }, language: { addEventListener() {} } };
+    const document = { documentElement: { lang: 'en' }, visibilityState: 'visible',
+      getElementById: id => elements[id],
+      querySelector: q => q === '[data-text="browserUpdates"]' ? hint : q === 'dialog' ? { open: dialogOpen } : null };
+    const active = { postMessage(message, [port]) {
+      assert.equal(message, 'check-and-update');
       checks++;
       port.postMessage(10);
-    }};
-    const navigator = {standalone:true,serviceWorker:{controller:active,register:async () => ({}), ready:Promise.resolve({active})}};
-    runInNewContext(read('site.js'), {document, navigator, messages, RELEASE:'v009', count:busy ? 1 : 0,
-      matchLanguage:() => null, URLSearchParams, MessageChannel, setTimeout, clearTimeout,
-      location:{protocol:'https:', search:'', reload:() => reloads++}});
-    assert.equal(hint.dataset.text,'updates');
-    assert.equal(hint.textContent,messages.en.updates);
-    assert.equal(checks,0);
+    } };
+    const navigator = { standalone: true, serviceWorker: { controller: active, register: async () => ({}), ready: Promise.resolve({ active }) } };
+    runInNewContext(read('site.js'), { document, navigator, messages, RELEASE: 'v009',
+      matchLanguage: () => null, URLSearchParams, MessageChannel, setTimeout, clearTimeout,
+      location: { protocol: 'https:', search: '', reload: () => reloads++ } });
+    assert.equal(hint.dataset.text, 'updates');
+    assert.equal(hint.textContent, messages.en.updates);
+    assert.equal(checks, 0);
     await elements.update.onclick();
-    assert.equal(checks,1);
-    assert.equal(reloads,busy ? 0 : 1);
-    assert.equal(elements.updateStatus.textContent,messages.en.updated);
+    assert.equal(checks, 1);
+    assert.equal(reloads, dialogOpen ? 1 : 0);
+    assert.equal(elements.updateStatus.textContent, messages.en.updated);
   }
 });
 
@@ -200,13 +201,67 @@ test('reserve extra space below the top inset', () => {
   assert.match(css, /--top-gap:\s*[1-9]\d*px/);
 });
 
-test('localized public directory names', t => {
+test('localized public directory names (all 18 languages)', () => {
   const names = JSON.parse(read('tools/directory-names.json'));
-  assert.deepEqual(Object.keys(names).sort(), Object.keys(messages).sort());
-  if (Object.values(names).every(name => name === '')) {
-    return t.skip('Starter only. Fill all 18 names in tools/directory-names.json before publishing.');
-  }
-  validateDirectoryNames(names);
+  assert.equal(Object.keys(names).length, 18);
+  validateDirectoryNames(names, 'be-bruto-netto');
+});
+
+test('BE LAW_META, reviewDue UTC comparison, RSZ/Werkbonus/IPP/BBSZ zero-cent conservation & Net->Gross solver', () => {
+  assert.equal(calc.LAW_META.region, 'BE');
+  assert.equal(calc.LAW_META.taxYear, '2025-2026');
+  assert.match(calc.LAW_META.officialUrl, /^https:\/\//);
+  assert.equal(calc.isLawReviewDue(new Date(Date.UTC(2026, 11, 28))), false);
+  assert.equal(calc.isLawReviewDue(new Date(Date.UTC(2027, 0, 1))), false);
+  assert.equal(calc.isLawReviewDue(new Date(Date.UTC(2027, 0, 2))), true);
+
+  // Zero salary boundary
+  const zero = calc.evaluatePayroll({ salaryCents: 0, year: '2026', municipalPct: 7 });
+  assert.equal(zero.monthly.grossCents, 0);
+  assert.equal(zero.monthly.netCents, 0);
+
+  // Low wage with Werkbonus (EUR 2,100.00 monthly)
+  const low = calc.evaluatePayroll({ salaryCents: 210000, year: '2026', municipalPct: 7, months: 12 });
+  assert.equal(low.monthly.grossRszCents, Math.round(210000 * 1307 / 10000));
+  assert.ok(low.monthly.socialWerkbonusCents > 25000, 'Expected Luik A + Luik B Werkbonus at EUR 2,100');
+  assert.equal(low.monthly.netRszCents, low.monthly.grossRszCents - low.monthly.socialWerkbonusCents);
+  assert.equal(
+    low.monthly.netCents + low.monthly.netRszCents + low.monthly.federalIppCents + low.monthly.municipalCents + low.monthly.bbszCents,
+    low.monthly.grossCents
+  );
+
+  // Standard median wage (EUR 3,500.00 monthly) - no Werkbonus, progressive IPP + 7% municipal + BBSZ
+  const mid = calc.evaluatePayroll({ salaryCents: 350000, year: '2026', municipalPct: 7, months: 12 });
+  assert.equal(mid.monthly.socialWerkbonusCents, 0);
+  assert.equal(mid.monthly.netRszCents, Math.round(350000 * 1307 / 10000));
+  assert.ok(mid.monthly.bbszCents > 0 && mid.monthly.bbszCents <= 6094);
+  assert.equal(
+    mid.monthly.netCents + mid.monthly.netRszCents + mid.monthly.federalIppCents + mid.monthly.municipalCents + mid.monthly.bbszCents,
+    mid.monthly.grossCents
+  );
+
+  // High wage (EUR 8,500.00 monthly) - hits 50% top bracket & BBSZ cap (EUR 731.28/yr)
+  const high = calc.evaluatePayroll({ salaryCents: 850000, year: '2026', municipalPct: 7, months: 12 });
+  assert.equal(high.marginalRatePct, 50);
+  assert.equal(high.annual.bbszCents, 73128);
+  assert.equal(
+    high.annual.netCents + high.annual.netRszCents + high.annual.federalIppCents + high.annual.municipalCents + high.annual.bbszCents,
+    high.annual.grossCents
+  );
+
+  // Net -> Gross reverse solver accuracy within 1 cent
+  const targetNet = 250000; // EUR 2,500.00 net
+  const rev = calc.evaluatePayroll({ direction: 'net_to_gross', salaryCents: targetNet, year: '2026', municipalPct: 7, months: 12 });
+  assert.ok(Math.abs(rev.monthly.netCents - targetNet) <= 1, `Expected ~250000 net, got ${rev.monthly.netCents}`);
+
+  // Euro input parsing across nl-BE and en-IE formatting
+  assert.equal(calc.parseEuroToCents('3500', 'en'), 350000);
+  assert.equal(calc.parseEuroToCents('3,500', 'en'), 350000);
+  assert.equal(calc.parseEuroToCents('3,500', 'nl'), 350000);
+  assert.equal(calc.parseEuroToCents('3.500', 'nl'), 350000);
+  assert.equal(calc.parseEuroToCents('3.500,50', 'nl'), 350050);
+  assert.equal(calc.parseEuroToCents('3,500.50', 'en'), 350050);
+  assert.equal(calc.parseEuroToCents('2100,5', 'nl'), 210050);
 });
 
 test('browser launches advance independently from installed windows, including offline retries',async()=>{
