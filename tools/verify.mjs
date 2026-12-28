@@ -256,6 +256,8 @@ test('BE LAW_META, reviewDue UTC comparison, RSZ/Werkbonus/IPP/BBSZ zero-cent co
 
   // Euro input parsing across nl-BE and en-IE formatting
   assert.equal(calc.parseEuroToCents('3500', 'en'), 350000);
+  for (const value of ['4O00', '−10', '-10', '4,00,0', '3.50.0', '', '1000000.01']) assert.equal(calc.parseEuroToCents(value), null);
+  assert.equal(calc.parseEuroToCents('4 000,01'), 400001);
   assert.equal(calc.parseEuroToCents('3,500', 'en'), 350000);
   assert.equal(calc.parseEuroToCents('3,500', 'nl'), 350000);
   assert.equal(calc.parseEuroToCents('3.500', 'nl'), 350000);

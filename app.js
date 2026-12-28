@@ -115,7 +115,19 @@ function syncFormControlsFromState() {
   el('monthsSelect').value = String(state.months);
 }
 
+function checkSalary() {
+  const input = el('salaryInput');
+  const cents = parseEuroToCents(input.value);
+  const invalid = cents === null;
+  input.setAttribute('aria-invalid', String(invalid));
+  el('salaryError').textContent = invalid ? (currentLang() === 'nl' ? 'Ongeldig bedrag' : 'Invalid amount') + ' (€ 0 – 1 000 000)' : '';
+  for (const id of ['printBtn', 'copyBtn', 'tabBreakdown']) el(id).disabled = invalid;
+  document.body.classList.toggle('invalid-salary', invalid);
+  return cents;
+}
+
 function render() {
+  if (checkSalary() === null) return;
   const lang = currentLang();
   const t = messages[lang];
   const res = evaluatePayroll(state);
@@ -329,7 +341,8 @@ el('year2025').onclick = () => { state = normalizeConfig({ ...state, year: '2025
 
 // Live salary & municipal tax input
 el('salaryInput').oninput = () => {
-  const cents = parseEuroToCents(el('salaryInput').value, currentLang());
+  const cents = checkSalary();
+  if (cents === null) return;
   state = normalizeConfig({ ...state, salaryCents: cents });
   saveState();
   render();
