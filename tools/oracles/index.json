@@ -1,0 +1,707 @@
+{
+  "schemaVersion": "1.0.0",
+  "appId": "be-bruto-netto",
+  "cases": [
+    {
+      "id": "BE-LAW-RSZ-3000-2026",
+      "kind": "normal",
+      "origin": "official-example",
+      "ruleVersion": "be-payroll-2026",
+      "evaluationDate": "2026-06-01",
+      "sourceRefs": [
+        "S1",
+        "S2",
+        "docs/LAW-SPEC.md"
+      ],
+      "input": {
+        "monthlyGrossEur": "3000,00",
+        "municipalPct": "7,0",
+        "regimePct": "100",
+        "children": "0",
+        "workerType": "bediende",
+        "months": "12"
+      },
+      "expected": {
+        "grossRszMonthlyCents": "39210",
+        "socialWerkbonusCents": "6631",
+        "netRszMonthlyCents": "32579",
+        "annualNetTaxableCents": "2602052",
+        "annualGrossIppCents": "790021",
+        "taxFreeCreditCents": "288750",
+        "annualFiscalBonusCents": "26376",
+        "annualFederalIppCents": "474895",
+        "annualMunicipalCents": "33243",
+        "annualBbszCents": "36635",
+        "annualNetCents": "2664279",
+        "monthlyNetCents": "222023",
+        "marginalRatePct": "40"
+      },
+      "derivation": [
+        "LAW-SPEC Case 1 (S2): gross RSZ = round(3000.00 * 13.07%) = 392.10 EUR (39210 cents)",
+        "Werkbonus Luik A (S=3000.00 in 2777.83..3271.48): round(120.59 - 0.2443 * 222.17) = 66.31 EUR; net RSZ = 325.79 EUR",
+        "Annual taxable gross = 12 * (3000.00 - 325.79) = 32090.52 EUR; 30% forfait capped at 6070.00 -> net taxable 26020.52 EUR",
+        "IPP 2026: 16720*0.25 (4180.00) + 9300.52*0.40 (3720.21) = 7900.21; minus 25% of 11550 (2887.50) & fiscal WB (12*round(66.31*0.3314)=263.76) = 4748.95 EUR",
+        "Municipal 7% = 332.43; BBSZ = 223.10 + round((32090.52-21070.96)*0.013) = 366.35; annual net = 26642.79; monthly net = 2220.23 EUR"
+      ]
+    },
+    {
+      "id": "BE-ZERO-SALARY-2026",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "be-payroll-2026",
+      "evaluationDate": "2026-06-01",
+      "sourceRefs": [
+        "S1",
+        "S2"
+      ],
+      "input": {
+        "monthlyGrossEur": "0,00",
+        "municipalPct": "7,0",
+        "regimePct": "100",
+        "children": "0",
+        "workerType": "bediende",
+        "months": "12"
+      },
+      "expected": {
+        "grossRszMonthlyCents": "0",
+        "socialWerkbonusCents": "0",
+        "netRszMonthlyCents": "0",
+        "annualNetTaxableCents": "0",
+        "annualGrossIppCents": "0",
+        "taxFreeCreditCents": "288750",
+        "annualFiscalBonusCents": "0",
+        "annualFederalIppCents": "0",
+        "annualMunicipalCents": "0",
+        "annualBbszCents": "0",
+        "annualNetCents": "0",
+        "monthlyNetCents": "0",
+        "marginalRatePct": "0"
+      },
+      "derivation": [
+        "Zero gross income produces zero RSZ, zero Werkbonus, zero IPP, zero municipal tax, zero BBSZ, and 0% marginal rate",
+        "Statutory tax-free allowance credit remains 25% of 11550 EUR = 2887.50 EUR (288750 cents), floored against 0 gross IPP"
+      ]
+    },
+    {
+      "id": "BE-LOW-WERKBONUS-2100-2026",
+      "kind": "normal",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "be-payroll-2026",
+      "evaluationDate": "2026-06-01",
+      "sourceRefs": [
+        "S1",
+        "S2"
+      ],
+      "input": {
+        "monthlyGrossEur": "2100,00",
+        "municipalPct": "7,0",
+        "regimePct": "100",
+        "children": "0",
+        "workerType": "bediende",
+        "months": "12"
+      },
+      "expected": {
+        "grossRszMonthlyCents": "27447",
+        "socialWerkbonusCents": "27447",
+        "netRszMonthlyCents": "0",
+        "annualNetTaxableCents": "1913000",
+        "annualGrossIppCents": "514400",
+        "taxFreeCreditCents": "288750",
+        "annualFiscalBonusCents": "76500",
+        "annualFederalIppCents": "149150",
+        "annualMunicipalCents": "10441",
+        "annualBbszCents": "27678",
+        "annualNetCents": "2332731",
+        "monthlyNetCents": "194394",
+        "marginalRatePct": "40"
+      },
+      "derivation": [
+        "Gross RSZ = round(2100.00 * 13.07%) = 274.47 EUR; full Luik A (120.59) + Luik B (162.62) = 283.21 capped at 274.47 -> net RSZ = 0.00",
+        "Annual taxable gross = 25200.00; 30% forfait = 7560 capped at 6070 -> net taxable = 19130.00 EUR",
+        "IPP 2026: 4180.00 + (19130-16720)*0.40 (964.00) = 5144.00; minus 2887.50 credit & 765.00 fiscal bonus cap = 1491.50 EUR",
+        "Municipal 7% = round(1491.50*0.07) = 104.41; BBSZ = 223.10 + round(4129.04*0.013) = 276.78; annual net = 23327.31; monthly net = 1943.94 EUR"
+      ]
+    },
+    {
+      "id": "BE-MEDIAN-3500-2026",
+      "kind": "normal",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "be-payroll-2026",
+      "evaluationDate": "2026-06-01",
+      "sourceRefs": [
+        "S1",
+        "S2"
+      ],
+      "input": {
+        "monthlyGrossEur": "3500,00",
+        "municipalPct": "7,0",
+        "regimePct": "100",
+        "children": "0",
+        "workerType": "bediende",
+        "months": "12"
+      },
+      "expected": {
+        "grossRszMonthlyCents": "45745",
+        "socialWerkbonusCents": "0",
+        "netRszMonthlyCents": "45745",
+        "annualNetTaxableCents": "3044060",
+        "annualGrossIppCents": "971477",
+        "taxFreeCreditCents": "288750",
+        "annualFiscalBonusCents": "0",
+        "annualFederalIppCents": "682727",
+        "annualMunicipalCents": "47791",
+        "annualBbszCents": "42382",
+        "annualNetCents": "2878160",
+        "monthlyNetCents": "239846",
+        "marginalRatePct": "45"
+      },
+      "derivation": [
+        "RSZ = 3500.00 * 13.07% = 457.45 EUR; above 3271.48 so Werkbonus = 0.00",
+        "Annual taxable gross = 12 * 3042.55 = 36510.60; forfait capped 6070.00 -> net taxable = 30440.60 EUR",
+        "IPP 2026: 4180 + 5116 + (30440.60-29510)*0.45 (418.77) = 9714.77; minus 2887.50 = 6827.27 EUR",
+        "Municipal 7% = 477.91; BBSZ = 223.10 + round(15439.64*0.013) = 423.82; annual net = 28781.60; monthly net = 2398.46 EUR"
+      ]
+    },
+    {
+      "id": "BE-HIGH-8500-2026",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "be-payroll-2026",
+      "evaluationDate": "2026-06-01",
+      "sourceRefs": [
+        "S1",
+        "S2"
+      ],
+      "input": {
+        "monthlyGrossEur": "8500,00",
+        "municipalPct": "7,0",
+        "regimePct": "100",
+        "children": "0",
+        "workerType": "bediende",
+        "months": "12"
+      },
+      "expected": {
+        "grossRszMonthlyCents": "111095",
+        "socialWerkbonusCents": "0",
+        "netRszMonthlyCents": "111095",
+        "annualNetTaxableCents": "8259860",
+        "annualGrossIppCents": "3476230",
+        "taxFreeCreditCents": "288750",
+        "annualFiscalBonusCents": "0",
+        "annualFederalIppCents": "3187480",
+        "annualMunicipalCents": "223124",
+        "annualBbszCents": "73128",
+        "annualNetCents": "5383128",
+        "monthlyNetCents": "448594",
+        "marginalRatePct": "50"
+      },
+      "derivation": [
+        "RSZ = 8500.00 * 13.07% = 1110.95 EUR; annual taxable gross = 88668.60 (> 60161.85 so BBSZ capped at 731.28 EUR)",
+        "Net taxable = 88668.60 - 6070.00 = 82598.60 EUR (hits 50% top bracket)",
+        "IPP 2026: 18998.00 + (82598.60-51070)*0.50 (15764.30) = 34762.30; minus 2887.50 = 31874.80 EUR",
+        "Municipal 7% = 2231.24; annual net = 53831.28; monthly net = 4485.94 EUR"
+      ]
+    },
+    {
+      "id": "BE-YEAR-2025-3500",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "be-payroll-2025",
+      "evaluationDate": "2025-06-01",
+      "sourceRefs": [
+        "S1",
+        "S2"
+      ],
+      "input": {
+        "monthlyGrossEur": "3500,00",
+        "municipalPct": "7,0",
+        "regimePct": "100",
+        "children": "0",
+        "workerType": "bediende",
+        "months": "12"
+      },
+      "expected": {
+        "grossRszMonthlyCents": "45745",
+        "socialWerkbonusCents": "0",
+        "netRszMonthlyCents": "45745",
+        "annualNetTaxableCents": "3058060",
+        "annualGrossIppCents": "987327",
+        "taxFreeCreditCents": "272750",
+        "annualFiscalBonusCents": "0",
+        "annualFederalIppCents": "714577",
+        "annualMunicipalCents": "50020",
+        "annualBbszCents": "42382",
+        "annualNetCents": "2844081",
+        "monthlyNetCents": "237007",
+        "marginalRatePct": "45"
+      },
+      "derivation": [
+        "2025 income year: forfait cap 5930.00 -> net taxable = 36510.60 - 5930.00 = 30580.60 EUR",
+        "2025 brackets: 16320*0.25 (4080) + 12480*0.40 (4992) + 1780.60*0.45 (801.27) = 9873.27 EUR",
+        "2025 belastingvrije som 10910 * 0.25 = 2727.50 -> federal IPP 7145.77; municipal 7% = 500.20; BBSZ = 423.82",
+        "Annual net = 28440.81; monthly net = 2370.07 EUR"
+      ]
+    },
+    {
+      "id": "BE-BLUE-COLLAR-108-2500",
+      "kind": "normal",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "be-payroll-2026",
+      "evaluationDate": "2026-06-01",
+      "sourceRefs": [
+        "S1",
+        "S2"
+      ],
+      "input": {
+        "monthlyGrossEur": "2500,00",
+        "municipalPct": "7,0",
+        "regimePct": "100",
+        "children": "0",
+        "workerType": "arbeider",
+        "months": "12"
+      },
+      "expected": {
+        "grossRszMonthlyCents": "35289",
+        "socialWerkbonusCents": "14158",
+        "netRszMonthlyCents": "21131",
+        "annualNetTaxableCents": "2139428",
+        "annualGrossIppCents": "604971",
+        "taxFreeCreditCents": "288750",
+        "annualFiscalBonusCents": "61188",
+        "annualFederalIppCents": "255033",
+        "annualMunicipalCents": "17852",
+        "annualBbszCents": "30621",
+        "annualNetCents": "2442922",
+        "monthlyNetCents": "203576",
+        "marginalRatePct": "40"
+      },
+      "derivation": [
+        "Blue-collar 108% base: 2500 * 1.08 = 2700.00 -> RSZ 13.07% = 352.89 EUR",
+        "Werkbonus reference S = 2700.00: Luik A = 120.59, Luik B = round(162.62 - 0.2699*524.75) = 20.99; total = 141.58 EUR",
+        "Net RSZ = 211.31; fiscal WB = 12 * round(120.59*0.3314 + 20.99*0.5254) = 611.88 EUR",
+        "Annual net taxable = 27464.28 - 6070.00 = 21394.28; gross IPP = 6049.71; fed IPP = 2550.33; mun 7% = 178.52; BBSZ = 306.21; monthly net = 2035.76 EUR"
+      ]
+    },
+    {
+      "id": "BE-PARTTIME-80-2200",
+      "kind": "normal",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "be-payroll-2026",
+      "evaluationDate": "2026-06-01",
+      "sourceRefs": [
+        "S1",
+        "S2"
+      ],
+      "input": {
+        "monthlyGrossEur": "2200,00",
+        "municipalPct": "7,0",
+        "regimePct": "80",
+        "children": "0",
+        "workerType": "bediende",
+        "months": "12"
+      },
+      "expected": {
+        "grossRszMonthlyCents": "28754",
+        "socialWerkbonusCents": "10246",
+        "netRszMonthlyCents": "18508",
+        "annualNetTaxableCents": "1810904",
+        "annualGrossIppCents": "473562",
+        "taxFreeCreditCents": "288750",
+        "annualFiscalBonusCents": "42144",
+        "annualFederalIppCents": "142668",
+        "annualMunicipalCents": "9987",
+        "annualBbszCents": "26351",
+        "annualNetCents": "2238898",
+        "monthlyNetCents": "186575",
+        "marginalRatePct": "40"
+      },
+      "derivation": [
+        "80% part-time gross 2200.00 -> full-time reference S = 2750.00 EUR",
+        "Luik A_ft = 120.59, Luik B_ft = round(162.62 - 0.2699*574.75) = 7.49; scaled 80%: 96.47 + 5.99 = 102.46 EUR",
+        "Net RSZ = 287.54 - 102.46 = 185.08; annual net taxable = 24179.04 - 6070.00 = 18109.04 EUR",
+        "Gross IPP = 4735.62; minus 2887.50 & fiscal WB 421.44 = 1426.68; mun 7% = 99.87; BBSZ = 263.51; monthly net = 1865.75 EUR"
+      ]
+    },
+    {
+      "id": "BE-CHILDREN-2-4500",
+      "kind": "normal",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "be-payroll-2026",
+      "evaluationDate": "2026-06-01",
+      "sourceRefs": [
+        "S1",
+        "S2"
+      ],
+      "input": {
+        "monthlyGrossEur": "4500,00",
+        "municipalPct": "7,0",
+        "regimePct": "100",
+        "children": "2",
+        "workerType": "bediende",
+        "months": "12"
+      },
+      "expected": {
+        "grossRszMonthlyCents": "58815",
+        "socialWerkbonusCents": "0",
+        "netRszMonthlyCents": "58815",
+        "annualNetTaxableCents": "4087220",
+        "annualGrossIppCents": "1440899",
+        "taxFreeCreditCents": "416500",
+        "annualFiscalBonusCents": "0",
+        "annualFederalIppCents": "1024399",
+        "annualMunicipalCents": "71708",
+        "annualBbszCents": "55943",
+        "annualNetCents": "3542170",
+        "monthlyNetCents": "295180",
+        "marginalRatePct": "45"
+      },
+      "derivation": [
+        "RSZ = 4500 * 13.07% = 588.15; annual taxable gross = 46942.20; net taxable = 40872.20 EUR",
+        "2 dependent children supplement = +5110.00 -> tax-free sum = 16660.00 -> credit 25% = 4165.00 EUR",
+        "Gross IPP = 14408.99; fed IPP = 10243.99; mun 7% = 717.08; BBSZ = 559.43; monthly net = 2951.80 EUR"
+      ]
+    },
+    {
+      "id": "BE-MONTHS-1392-3500",
+      "kind": "normal",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "be-payroll-2026",
+      "evaluationDate": "2026-06-01",
+      "sourceRefs": [
+        "S1",
+        "S2"
+      ],
+      "input": {
+        "monthlyGrossEur": "3500,00",
+        "municipalPct": "7,0",
+        "regimePct": "100",
+        "children": "0",
+        "workerType": "bediende",
+        "months": "13.92"
+      },
+      "expected": {
+        "grossRszMonthlyCents": "45745",
+        "socialWerkbonusCents": "0",
+        "netRszMonthlyCents": "45745",
+        "annualNetTaxableCents": "3628230",
+        "annualGrossIppCents": "1234354",
+        "taxFreeCreditCents": "288750",
+        "annualFiscalBonusCents": "0",
+        "annualFederalIppCents": "945604",
+        "annualMunicipalCents": "66192",
+        "annualBbszCents": "49976",
+        "annualNetCents": "3173458",
+        "monthlyNetCents": "227979",
+        "marginalRatePct": "45"
+      },
+      "derivation": [
+        "13.92 annual pay months: annual gross = 48720.00; annual net RSZ = round(457.45 * 13.92) = 6367.70",
+        "Annual taxable gross = 42352.30; net taxable = 36282.30 EUR; gross IPP = 12343.54",
+        "Federal IPP = 9456.04; mun 7% = 661.92; BBSZ = 499.76; annual net = 31734.58; monthly net = 2279.79 EUR"
+      ]
+    },
+    {
+      "id": "BE-ZERO-MUNICIPAL-3500",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "be-payroll-2026",
+      "evaluationDate": "2026-06-01",
+      "sourceRefs": [
+        "S1",
+        "S2"
+      ],
+      "input": {
+        "monthlyGrossEur": "3500,00",
+        "municipalPct": "0,0",
+        "regimePct": "100",
+        "children": "0",
+        "workerType": "bediende",
+        "months": "12"
+      },
+      "expected": {
+        "grossRszMonthlyCents": "45745",
+        "socialWerkbonusCents": "0",
+        "netRszMonthlyCents": "45745",
+        "annualNetTaxableCents": "3044060",
+        "annualGrossIppCents": "971477",
+        "taxFreeCreditCents": "288750",
+        "annualFiscalBonusCents": "0",
+        "annualFederalIppCents": "682727",
+        "annualMunicipalCents": "0",
+        "annualBbszCents": "42382",
+        "annualNetCents": "2925951",
+        "monthlyNetCents": "243829",
+        "marginalRatePct": "45"
+      },
+      "derivation": [
+        "0.0% municipal surcharge eliminates municipal tax completely (0 cents), raising annual net by exactly 477.91 EUR vs 7% case"
+      ]
+    },
+    {
+      "id": "BE-BBSZ-EXACT-BOUNDARY",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "be-payroll-2026",
+      "evaluationDate": "2026-06-01",
+      "sourceRefs": [
+        "S1",
+        "S2"
+      ],
+      "input": {
+        "monthlyGrossEur": "1549,34",
+        "municipalPct": "7,0",
+        "regimePct": "100",
+        "children": "0",
+        "workerType": "bediende",
+        "months": "12"
+      },
+      "expected": {
+        "grossRszMonthlyCents": "20250",
+        "socialWerkbonusCents": "20250",
+        "netRszMonthlyCents": "0",
+        "annualNetTaxableCents": "1301446",
+        "annualGrossIppCents": "325362",
+        "taxFreeCreditCents": "288750",
+        "annualFiscalBonusCents": "36612",
+        "annualFederalIppCents": "0",
+        "annualMunicipalCents": "0",
+        "annualBbszCents": "1",
+        "annualNetCents": "1859207",
+        "monthlyNetCents": "154934",
+        "marginalRatePct": "25"
+      },
+      "derivation": [
+        "Exact BBSZ threshold test: 1549.34 * 12 = 18592.08 EUR (6 cents above 18592.02 threshold)",
+        "Gross RSZ = round(1549.34 * 13.07%) = 202.50, fully offset by Werkbonus (raw 283.21 capped at 202.50) -> net RSZ = 0",
+        "30% forfait = round(18592.08 * 0.30) = 5577.62 -> net taxable = 13014.46 -> gross IPP = round(3253.615) = 3253.62",
+        "After 2887.50 credit = 366.12, fully offset by fiscal Werkbonus (cap 765.00, base 12*89.67) -> federal IPP = 0",
+        "BBSZ = round((18592.08 - 18592.02) * 0.09) = round(0.0054) = 0.01 EUR (1 cent)"
+      ]
+    }
+  ],
+  "r230Probes": {
+    "amount": {
+      "basis": "BE-BRUTO-NETTO-P1-001: Non-negative EUR cents up to 1,000,000.00 with European grouping and strict rejection of typos/negatives",
+      "digits": 2,
+      "decimal": ",",
+      "group": ".",
+      "allowGrouping": true,
+      "allowSpaceGrouping": true,
+      "signed": false,
+      "empty": null,
+      "zero": 0,
+      "max": "100000000",
+      "grouped": [
+        "3.500,50",
+        350050
+      ],
+      "extra": [
+        [
+          "4 000,01",
+          400001
+        ],
+        [
+          "4O00",
+          null
+        ],
+        [
+          "-10",
+          null
+        ],
+        [
+          "−10",
+          null
+        ],
+        [
+          "3,50,0",
+          null
+        ],
+        [
+          "1000000,01",
+          null
+        ],
+        [
+          "0",
+          0
+        ],
+        [
+          "2100,5",
+          210050
+        ]
+      ]
+    },
+    "fields": {
+      "monthlyGrossField": {
+        "basis": "BE-BRUTO-NETTO-P1-001: Invalid salary retracts monthlyNetCents and valid salary restores it",
+        "field": "monthlyGrossEur",
+        "outputId": "monthlyNetCents",
+        "valid": [
+          "3500,00",
+          239846
+        ],
+        "cases": [
+          [
+            "",
+            null
+          ],
+          [
+            "4O00",
+            null
+          ],
+          [
+            "-10",
+            null
+          ],
+          [
+            "−10",
+            null
+          ],
+          [
+            "4,00,0",
+            null
+          ],
+          [
+            "1000000,01",
+            null
+          ],
+          [
+            "0,00",
+            0
+          ],
+          [
+            "3.500,00",
+            239846
+          ]
+        ]
+      },
+      "municipalField": {
+        "basis": "BE-MUNICIPAL-FIELD-001: Out-of-range municipal tax (0..12%) retracts monthlyMunicipalCents and recovers",
+        "field": "municipalPct",
+        "outputId": "monthlyMunicipalCents",
+        "valid": [
+          "7,0",
+          3983
+        ],
+        "cases": [
+          [
+            "",
+            null
+          ],
+          [
+            "-1",
+            null
+          ],
+          [
+            "12,1",
+            null
+          ],
+          [
+            "0,0",
+            0
+          ],
+          [
+            "8,0",
+            4552
+          ]
+        ]
+      }
+    },
+    "boundaries": {
+      "ipp2026Bracket25To40Boundary": {
+        "basis": "BE-IPP-2026-BRACKET-16720: Crossing 16,720 EUR annual net taxable switches marginal rate from 25% to 40%",
+        "field": "monthlyGrossEur",
+        "outputId": "marginalRatePct",
+        "before": [
+          {
+            "monthlyGrossEur": "1899,16"
+          },
+          25
+        ],
+        "at": [
+          {
+            "monthlyGrossEur": "1899,17"
+          },
+          40
+        ],
+        "after": [
+          {
+            "monthlyGrossEur": "1900,00"
+          },
+          40
+        ]
+      },
+      "bbszThresholdBoundary": {
+        "basis": "BE-BBSZ-THRESHOLD-1859202: Crossing 18,592.02 EUR annual taxable gross activates BBSZ from 0 to 1 cent",
+        "field": "monthlyGrossEur",
+        "outputId": "annualBbszCents",
+        "before": [
+          {
+            "monthlyGrossEur": "1549,33"
+          },
+          0
+        ],
+        "at": [
+          {
+            "monthlyGrossEur": "1549,34"
+          },
+          1
+        ],
+        "after": [
+          {
+            "monthlyGrossEur": "1549,35"
+          },
+          2
+        ]
+      },
+      "werkbonusCutoffBoundary": {
+        "basis": "BE-WERKBONUS-LUIKA-CUTOFF: Crossing full-time reference cutoff zeroes out social Werkbonus",
+        "field": "monthlyGrossEur",
+        "outputId": "socialWerkbonusCents",
+        "before": [
+          {
+            "monthlyGrossEur": "3271,42"
+          },
+          1
+        ],
+        "at": [
+          {
+            "monthlyGrossEur": "3271,43"
+          },
+          0
+        ],
+        "after": [
+          {
+            "monthlyGrossEur": "3271,44"
+          },
+          0
+        ]
+      },
+      "year2025Vs2026Boundary": {
+        "basis": "BE-YEAR-RULESET-2025-2026: RuleSet date switches between 2025 and 2026 tax tables",
+        "field": "monthlyGrossEur",
+        "outputId": "monthlyNetCents",
+        "before": [
+          {
+            "evaluationDate": "2025-12-31",
+            "monthlyGrossEur": "3500,00"
+          },
+          237007
+        ],
+        "at": [
+          {
+            "evaluationDate": "2026-01-01",
+            "monthlyGrossEur": "3500,00"
+          },
+          239846
+        ],
+        "after": [
+          {
+            "evaluationDate": "2026-12-31",
+            "monthlyGrossEur": "3500,00"
+          },
+          239846
+        ]
+      }
+    }
+  }
+}

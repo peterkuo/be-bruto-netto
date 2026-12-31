@@ -1,0 +1,59 @@
+{
+  "version": "1.0.0",
+  "sourceVersion": "calculator-kit-1.1.0",
+  "shared": [
+    "calc-kit.js",
+    "tools/calculator-kit/calc-kit.css",
+    "tools/calculator-kit/runtime/json-schema-check.mjs",
+    "tools/calculator-kit/runtime/numeric.mjs",
+    "tools/calculator-kit/runtime/calendar.mjs",
+    "tools/calculator-kit/runtime/guardrails.mjs",
+    "tools/calculator-kit/runtime/primitives.mjs",
+    "tools/calculator-kit/runtime/validate.mjs",
+    "tools/calculator-kit/runtime/engine.mjs",
+    "tools/calculator-kit/runtime/runtime-ui.mjs"
+  ],
+  "artifacts": [
+    "calc-descriptor.js",
+    "tools/calculator-kit/descriptor.json",
+    "tools/calculator-kit/calculator-kit.lock.json",
+    "tools/oracles/index.json"
+  ],
+  "checks": {
+    "amountInput": {
+      "kind": "amount",
+      "basis": "BE-BRUTO-NETTO-P1-001: Non-negative EUR cents up to 1,000,000.00 with European grouping and strict rejection of typos/negatives",
+      "regional": true
+    },
+    "monthlyGrossField": {
+      "kind": "field",
+      "basis": "BE-BRUTO-NETTO-P1-001: Invalid salary retracts monthlyNetCents and valid salary restores it",
+      "regional": true
+    },
+    "municipalField": {
+      "kind": "field",
+      "basis": "BE-MUNICIPAL-FIELD-001: Out-of-range municipal tax (0..12%) retracts monthlyMunicipalCents and recovers",
+      "regional": true
+    },
+    "ipp2026Bracket25To40Boundary": {
+      "kind": "boundary",
+      "basis": "BE-IPP-2026-BRACKET-16720: Crossing 16,720 EUR annual net taxable switches marginal rate from 25% to 40%",
+      "regional": true
+    },
+    "bbszThresholdBoundary": {
+      "kind": "boundary",
+      "basis": "BE-BBSZ-THRESHOLD-1859202: Crossing 18,592.02 EUR annual taxable gross activates BBSZ from 0 to 1 cent",
+      "regional": true
+    },
+    "werkbonusCutoffBoundary": {
+      "kind": "boundary",
+      "basis": "BE-WERKBONUS-LUIKA-CUTOFF: Crossing full-time reference cutoff zeroes out social Werkbonus",
+      "regional": true
+    },
+    "year2025Vs2026Boundary": {
+      "kind": "boundary",
+      "basis": "BE-YEAR-RULESET-2025-2026: RuleSet date switches between 2025 and 2026 tax tables",
+      "regional": true
+    }
+  }
+}

@@ -355,6 +355,9 @@ el('municipalInput').oninput = () => {
     render();
   }
 };
+el('municipalInput').onblur = () => {
+  el('municipalInput').value = String(state.municipalPct);
+};
 
 for (const btn of document.querySelectorAll('.preset-btn')) {
   btn.onclick = () => {

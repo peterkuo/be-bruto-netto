@@ -65,3 +65,40 @@
 ## v002
 
 月薪與年薪整串驗證，負值、錯字與錯誤分組停止推算，合法值恢復。
+
+## v003｜A 軌 `calculator-kit` 同位取代（2027-01-01）
+
+- **版本標記**：`v003 · Beta`（`version.js`: `const RELEASE = 'v003';`，`offline.html` 已重建同步）
+- **架構換代**：保留原 93/100 評審認證 UI、雙語 `[nl, en]`、`be-bruto-netto.state.v1` / `be-bruto-netto.language` 儲存鍵、雙快取 `sw.js` 隔離與 `calc.js` 全數公開 API；核心計算全面收歸 `calculator-kit` 單一真相來源（`calc-kit.js` + `calc-descriptor.js` + `tools/calculator-kit/descriptor.json` + `tools/oracles/index.json` + 自動產生 `tools/batch-profile.json` / `tools/batch-probes.mjs`）。
+- **法規與覆核**：R0 `docs/LAW-SPEC.md` 通過 `--require-r0-verified`（5/5 Spot Checks 驗證直接對齊 `descriptor.params.be2026`）；維持 `LAW_META.reviewDue = '2027-01-01'` 不順延覆核日，雙年度 `ruleSets` 採 `[2025-01-01, 2026-01-01)` 與 `[2026-01-01, 2027-01-01)` 半開區間且拒絕越界年度誤套。
+- **順手修復**：
+  - `style.css`：將 `[hidden] { display: none !important; }` 拉為全域並在 `@media print` 補齊保護（通過 R202 `css-print-hidden-guard`）。
+  - `app.js`：`#municipalInput` 補 `onblur` 回寫夾緊值（`20` → `12`）。
+
+### Parity Matrix（零功能閹割）
+
+| 項目 | 狀態 | 備註 |
+| --- | --- | --- |
+| BE `[nl, en]` 雙語、`#language` 收「？」頂、R053 `#shareBtn`、R110 `#moreApps` | `preserved` | 儲存鍵完全沿用 |
+| `LAW_META`、`Date.UTC()` `isLawReviewDue()`、`#lawReviewBanner` | `preserved` | `reviewDue` 維持 `2027-01-01` |
+| 2025 / 2026 雙年度 IPP（25–50%）、30% 職業費用上限、免稅額＋子女 0–4+ | `preserved` | `descriptor.ruleSets` + `tier.progressive` (`perTier`) |
+| RSZ 13.07%、藍領 108%、雇主 ~25%、12/13.92 月制、市鎮稅 0–12% | `improved` | 全 BigInt 整數歐分 DAG 計算，`#municipalInput` 補 `onblur` 夾緊 |
+| Social Werkbonus (Luik A/B, 80/50%) + Fiscal Werkbonus + BBSZ | `improved` | 全 BigInt 消除浮點誤差（含精確 `.5` 邊界與 `capRatio`） |
+| `Net → Gross` 二分搜尋反推 & `parseEuroToCents` 整串嚴格驗證（`BE-BRUTO-NETTO-P1-001`） | `improved` | 底層委派 `CalculatorKit.parseStrictInputNumber` 與 `kitEngine.evaluate` |
+| `[hidden]` 列印防護（R202） | `improved` | 全域與 `@media print` 同步保護 |
+| `be-bruto-netto.state.v1` 無損遷移與回退演練 | `preserved` | 升級/讀回/損壞自癒與實機 `localStorage` 重載驗證全過 |
+| `sw.js`、`offline.html`、A4 列印、複製摘要、Reset & Undo | `preserved` | `sw.js` 与 `index.html` 納入 `calc-kit.js` / `calc-descriptor.js` |
+
+### 驗收證據（2027-01-01）
+
+| 檢核項目 | 結果 | 關鍵數據 |
+| --- | --- | --- |
+| `check-law-spec.mjs be-bruto-netto --require-r0-verified` | **通過** | `R0-VERIFIED`, 2 sources, 5 spot checks, 2 log rows |
+| 三方對拍（獨立 BigInt Oracle × 新引擎 × 舊引擎） | **0 差異** | **2,558 組**（含邊界與固定種子隨機）`oracleNewMismatch=0`, `legacyNewMismatch=0` |
+| 反推閉環＋歷史缺陷＋日期越界＋隱私預設拒絕 | **通過** | 200 組 `Net → Gross` `maxInverseErrCents=0`；拒 `4O00`/`-10`/`−10`/`4,00,0`/`3.50.0`；越界日期拒算 |
+| `node --test tools/verify.mjs` | **21 / 21 通過** | 含 `calculator-kit` 同源、`LAW-SPEC` 5 Spot Checks、BBSZ/Werkbonus 邊界、狀態回退演練 |
+| `verify-calc-app.mjs be-bruto-netto --require-law-spec --smoke` | **通過** | `ok: true`, `oracleCount: 12`, `r230Checks: 7`, `elapsedMs: 6438` |
+| `stability-lint.mjs be-bruto-netto --strict` | **0 error / 0 warn** | 3 info（R202 print guard 已修齊） |
+| `stability-smoke.mjs be-bruto-netto` | **8 / 8 gates 全綠** | 經 `verify-calc-app --smoke` 實跑 |
+| Chrome CDP 雙端實測截圖（R221 合規） | **達標** | 桌機 `1280×800`: `scrollW=1280, scrollH=800, headerH=44`；手機 `390×844`: Tab1 `scrollH=941, headerH=44`，Tab2 `scrollH=1187`；`file://offline.html` `v003` 實算一致 |
+| 評審團 2.1 自評（實看 4 張截圖） | **93 / 100（0 P0/P1）** | R105/R110/R099/R053/R127/R203 全綠；保留 P2 觀察：桌機右欄底緣 `Progressive IPP brackets` 標題露出半截、無 Werkbonus 時兩列 RSZ 重複 |

@@ -47,3 +47,12 @@
 ## v002
 
 月薪與年薪整串驗證，負值、錯字與錯誤分組停止推算，合法值恢復。
+
+## v003｜A 軌 `calculator-kit` 同位取代（2027-01-01）
+
+- **核心決策**：保留既有 93/100 評審認證 UI 與 `be-bruto-netto.state.v1` / `be-bruto-netto.language` 儲存鍵，將 `calc.js` 轉為薄 adapter，委派 `calc-kit.js` + `calc-descriptor.js`（75 節點純 L1 DAG，零 `webapp-kit` 外部依賴）與 `CalculatorKit.parseStrictInputNumber` 作為唯一真相來源；`Net → Gross` 反推於每次二分搜尋迭代呼叫 `kitEngine.evaluate(...)`（實測 200 組 `maxInverseErrCents = 0`）。
+- **關鍵技術真相**：
+  - `descriptor.ruleSets` 採 `[2025-01-01, 2026-01-01)` 與 `[2026-01-01, 2027-01-01)` 半開區間，嚴格禁止越界年度靜默誤套；`LAW_META.reviewDue` 維持 `2027-01-01` 不因換代順延。
+  - Werkbonus Luik A/B 以 `tier.progressive` (`rateDenominator: 1`) 先算出縮放扣減量，再減自 `wbAMaxScaled`/`wbBMaxScaled` 後統一 `HALF_UP` 除 `10000`，既把 DAG 深度壓在 `maxDagDepth = 32` 內，也與原式在精確 `.5` 邊界 100% 等價（2,558 組三方對拍 0 差異）。
+  - Fiscal Werkbonus 分母 `rawSocial * 10000` 以 `logic.if(rawSocialPos, fiscDenRaw, 1)` 守衛，防止 `rawSocial = 0` 時未選取分支觸發除零撤回。
+  - `style.css` 的 `[hidden]` 規則須設為全域（並保留於 `@media print`）以符合 R202 `css-print-hidden-guard`。

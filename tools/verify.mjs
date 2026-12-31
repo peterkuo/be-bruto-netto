@@ -427,3 +427,84 @@ test('interactive controls with ids in index.html are wired in scripts', () => {
     assert.ok(wired, `Orphan <${tag} id="${id}"> in index.html is never referenced by any script`);
   }
 });
+
+test('calculator-kit single-source artifacts, LAW-SPEC spot checks, boundaries & state rollback', () => {
+  const CK = createRequire(import.meta.url)('../calc-kit.js');
+  const desc = createRequire(import.meta.url)('../calc-descriptor.js');
+  const descJson = JSON.parse(read('tools/calculator-kit/descriptor.json'));
+  assert.equal(desc.id, 'be-bruto-netto');
+  assert.deepEqual(descJson.LAW_META, desc.LAW_META);
+  assert.equal(calc.LAW_META.region, desc.LAW_META.region);
+  assert.equal(calc.LAW_META.reviewDue, desc.LAW_META.reviewDue);
+  assert.doesNotMatch(read('calc-kit.js'), /webapp-kit/);
+  assert.doesNotMatch(read('calc-descriptor.js'), /webapp-kit/);
+
+  // LAW-SPEC.md Section 4 — 5 independent spot checks verified directly against descriptor parameters
+  const p26 = desc.params.be2026;
+  assert.equal(Number(CK.divRoundBigInt(300000n * BigInt(p26.rszRateBps), 10000n, 'HALF_UP')), 39210);
+  const spotBaseFedTax = annualEur => {
+    const inc = BigInt(annualEur) * 100n;
+    let grossIpp = 0n;
+    let prev = 0n;
+    for (const t of p26.ippTiers) {
+      const up = t.upTo === null ? inc : (inc < BigInt(t.upTo) ? inc : BigInt(t.upTo));
+      const slice = up > prev ? up - prev : 0n;
+      grossIpp += CK.divRoundBigInt(slice * BigInt(t.rateNum), 10000n, 'HALF_UP');
+      if (t.upTo === null) break;
+      prev = BigInt(t.upTo);
+    }
+    const credit = CK.divRoundBigInt(BigInt(p26.taxFreeBaseCents) * 25n, 100n, 'HALF_UP');
+    return Number(grossIpp > credit ? grossIpp - credit : 0n);
+  };
+  assert.equal(spotBaseFedTax(11550), 0);
+  assert.equal(spotBaseFedTax(16720), 129250);
+  assert.equal(spotBaseFedTax(29510), 640850);
+  assert.equal(spotBaseFedTax(51070), 1611050);
+
+  // Exact Werkbonus cutoff, BBSZ activation, and 2025/2026 dual-year rules
+  assert.equal(calc.evaluatePayroll({ salaryCents: 327142, year: '2026' }).monthly.socialWerkbonusCents, 1);
+  assert.equal(calc.evaluatePayroll({ salaryCents: 327143, year: '2026' }).monthly.socialWerkbonusCents, 0);
+  assert.equal(calc.evaluatePayroll({ salaryCents: 154933, year: '2026' }).annual.bbszCents, 0);
+  assert.equal(calc.evaluatePayroll({ salaryCents: 154934, year: '2026' }).annual.bbszCents, 1);
+  assert.equal(calc.evaluatePayroll({ salaryCents: 350000, year: '2025' }).monthly.netCents, 237007);
+  assert.equal(calc.evaluatePayroll({ salaryCents: 350000, year: '2026' }).monthly.netCents, 239846);
+  assert.equal(calc.computeAnnualBbszCents(1859202), 0);
+  assert.equal(calc.computeAnnualBbszCents(1859208), 1);
+  assert.equal(calc.computeAnnualBbszCents(6016185), 73128);
+  assert.equal(calc.computeAnnualBbszCents(9999999), 73128);
+
+  // State migration & rollback idempotency (be-bruto-netto.state.v1)
+  const legacySaved = {
+    schemaVersion: 1,
+    year: '2025',
+    direction: 'net_to_gross',
+    period: 'year',
+    salaryCents: 4200000,
+    municipalPct: 8.2,
+    regimePct: 80,
+    children: 2,
+    workerType: 'arbeider',
+    months: 13.92
+  };
+  const upgraded = calc.normalizeConfig(legacySaved);
+  const persisted = JSON.stringify({ ...upgraded, schemaVersion: 1 });
+  const reloaded = calc.normalizeConfig(JSON.parse(persisted));
+  assert.deepEqual(reloaded, upgraded);
+  // Simulated rollback to legacy defaults/fields: every field survives cleanly
+  assert.equal(reloaded.year, '2025');
+  assert.equal(reloaded.direction, 'net_to_gross');
+  assert.equal(reloaded.salaryCents, 4200000);
+  assert.equal(reloaded.municipalPct, 8.2);
+  assert.equal(reloaded.regimePct, 80);
+  assert.equal(reloaded.children, 2);
+  assert.equal(reloaded.workerType, 'arbeider');
+  assert.equal(reloaded.months, 13.92);
+  // Corrupt / unknown values heal gracefully without throwing
+  const healed = calc.normalizeConfig({ year: '1999', salaryCents: -50, municipalPct: 99, children: 9, regimePct: 77, months: 15 });
+  assert.equal(healed.year, '2026');
+  assert.equal(healed.salaryCents, 0);
+  assert.equal(healed.municipalPct, 12);
+  assert.equal(healed.children, 4);
+  assert.equal(healed.regimePct, 100);
+  assert.equal(healed.months, 12);
+});

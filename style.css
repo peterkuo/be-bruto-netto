@@ -36,9 +36,7 @@
 * { box-sizing: border-box; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-@media screen {
-  [hidden] { display: none !important; }
-}
+[hidden] { display: none !important; }
 
 body {
   margin: 0;
@@ -817,6 +815,7 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 
 @media print {
   @page { size: A4; margin: 14mm; }
+  [hidden] { display: none !important; }
   body { background: #fff; color: #000; padding: 0; display: block; }
   main { width: 100%; max-width: none; }
   .app-header #help, .tabs, #panelCalc, #toast, dialog { display: none !important; }

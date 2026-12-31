@@ -1,60 +1,59 @@
 'use strict';
 
-// Belgium Bruto-Netto Payroll Engine (FOD Financiën / RSZ - ONSS, 2025-2026)
-// All monetary calculations are performed in integer eurocents for exact conservation.
+// Single-source-of-truth adapter delegating all Belgian Bruto-Netto payroll rules
+// (FOD Financiën / RSZ - ONSS, 2025–2026) to the self-contained calculator-kit engine + descriptor.
+// All monetary calculations are performed in exact BigInt integer eurocents.
+
+const _isNodeCjs = typeof module !== 'undefined' && typeof require === 'function';
+const _CK = _isNodeCjs
+  ? require('./calc-kit.js')
+  : (typeof CalculatorKit !== 'undefined' ? CalculatorKit : null);
+const _DESCRIPTOR = _isNodeCjs
+  ? require('./calc-descriptor.js')
+  : (typeof CalculatorDescriptor !== 'undefined' ? CalculatorDescriptor : null);
+
+if (!_CK || !_DESCRIPTOR) {
+  throw new Error('CalculatorKit runtime and CalculatorDescriptor must be loaded before calc.js');
+}
+
+const _kitEngine = _CK.createCalculatorEngine(_DESCRIPTOR);
+const _P2026 = _DESCRIPTOR.params.be2026;
+const _P2025 = _DESCRIPTOR.params.be2025;
 
 const LAW_META = Object.freeze({
-  region: 'BE',
-  taxYear: '2025-2026',
+  region: _DESCRIPTOR.LAW_META.region,
+  taxYear: _DESCRIPTOR.LAW_META.taxYear,
   effectiveFrom: '2025-01-01',
-  reviewDue: '2027-01-01',
+  reviewDue: _DESCRIPTOR.LAW_META.reviewDue,
   authority: 'FOD Financiën / RSZ (ONSS)',
-  officialUrl: 'https://financien.belgium.be/nl/particulieren/belastingaangifte/tarieven-belastbaar-inkomen'
+  officialUrl: _DESCRIPTOR.LAW_META.officialUrl
 });
 
-const RSZ_RATE_BPS = 1307; // 13.07% employee social security
-const EMPLOYER_RSZ_BPS = 2500; // ~25.00% indicative private-sector employer RSZ
-const BLUE_COLLAR_FACTOR_PCT = 108; // Arbeider / Ouvrier 108% base
-const MAX_SALARY_CENTS = 100_000_000; // EUR 1,000,000 max input
+const RSZ_RATE_BPS = Number(_P2026.rszRateBps);
+const MAX_SALARY_CENTS = Number(_P2026.maxSalaryCents);
 
-// Indexed Belgian tax & social parameters per income year
+function _projectYearRules(p) {
+  return Object.freeze({
+    taxYearLabel: p.taxYearLabel,
+    forfaitPct: Number(p.forfaitPct),
+    forfaitCapCents: Number(p.forfaitCapCents),
+    taxFreeBaseCents: Number(p.taxFreeBaseCents),
+    fiscaleBonusCapCents: Number(p.fiscaleBonusCapCents),
+    brackets: Object.freeze(
+      p.ippTiers.map((tier, idx, arr) => Object.freeze({
+        id: 'b' + String(Number(tier.rateNum) / 100),
+        ratePct: Number(tier.rateNum) / 100,
+        fromCents: idx === 0 ? 0 : Number(arr[idx - 1].upTo),
+        upToCents: tier.upTo === null ? Infinity : Number(tier.upTo)
+      }))
+    )
+  });
+}
+
 const YEAR_RULES = Object.freeze({
-  '2026': Object.freeze({
-    taxYearLabel: '2026 (AJ 2027)',
-    forfaitPct: 30,
-    forfaitCapCents: 607000, // EUR 6,070.00
-    taxFreeBaseCents: 1155000, // EUR 11,550.00
-    fiscaleBonusCapCents: 76500, // EUR 765.00/yr
-    brackets: Object.freeze([
-      Object.freeze({ id: 'b25', ratePct: 25, fromCents: 0, upToCents: 1672000 }),
-      Object.freeze({ id: 'b40', ratePct: 40, fromCents: 1672000, upToCents: 2951000 }),
-      Object.freeze({ id: 'b45', ratePct: 45, fromCents: 2951000, upToCents: 5107000 }),
-      Object.freeze({ id: 'b50', ratePct: 50, fromCents: 5107000, upToCents: Infinity })
-    ])
-  }),
-  '2025': Object.freeze({
-    taxYearLabel: '2025 (AJ 2026)',
-    forfaitPct: 30,
-    forfaitCapCents: 593000, // EUR 5,930.00
-    taxFreeBaseCents: 1091000, // EUR 10,910.00
-    fiscaleBonusCapCents: 76500, // EUR 765.00/yr
-    brackets: Object.freeze([
-      Object.freeze({ id: 'b25', ratePct: 25, fromCents: 0, upToCents: 1632000 }),
-      Object.freeze({ id: 'b40', ratePct: 40, fromCents: 1632000, upToCents: 2880000 }),
-      Object.freeze({ id: 'b45', ratePct: 45, fromCents: 2880000, upToCents: 4984000 }),
-      Object.freeze({ id: 'b50', ratePct: 50, fromCents: 4984000, upToCents: Infinity })
-    ])
-  })
+  '2026': _projectYearRules(_P2026),
+  '2025': _projectYearRules(_P2025)
 });
-
-// Dependent children supplements on tax-free allowance (Belastingvrije som)
-const CHILDREN_SUPPLEMENTS_CENTS = Object.freeze([
-  0,        // 0 children
-  198000,   // 1 child: +EUR 1,980
-  511000,   // 2 children: +EUR 5,110
-  1144000,  // 3 children: +EUR 11,440
-  1850000   // 4+ children: +EUR 18,500
-]);
 
 function parseUtcDate(isoDate) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(isoDate || '').trim());
@@ -79,16 +78,51 @@ function clampSalaryCents(cents, fallback = 350000) {
   return Math.min(MAX_SALARY_CENTS, Math.max(0, Math.round(n)));
 }
 
+// Strict bilingual euro parser (nl-BE "3.500,50", en-IE "3,500.50", space grouping "4 000,01"),
+// delegating exact BigInt parsing and bounds enforcement to CalculatorKit.parseStrictInputNumber.
 function parseEuroToCents(raw) {
   const text = String(raw ?? '').trim().replace(/[\u00a0\u202f]/g, ' ');
-  let value;
-  if (/^\d+(?:[.,]\d{1,2})?$/.test(text)) value = text.replace(',', '.');
-  else if (/^[1-9]\d{0,2}(?:,\d{3})+(?:\.\d{1,2})?$/.test(text)) value = text.replaceAll(',', '');
-  else if (/^[1-9]\d{0,2}(?:\.\d{3})+(?:,\d{1,2})?$/.test(text)) value = text.replaceAll('.', '').replace(',', '.');
-  else if (/^[1-9]\d{0,2}(?: \d{3})+(?:[.,]\d{1,2})?$/.test(text)) value = text.replaceAll(' ', '').replace(',', '.');
-  else return null;
-  const cents = Math.round(Number(value) * 100);
-  return cents <= MAX_SALARY_CENTS ? cents : null;
+  let normalized;
+  let decimal = ',';
+  let group = '.';
+  let allowGrouping = false;
+  let allowSpaceGrouping = false;
+
+  if (/^\d+(?:[.,]\d{1,2})?$/.test(text)) {
+    normalized = text.replace(',', '.');
+    decimal = '.';
+    group = ',';
+  } else if (/^[1-9]\d{0,2}(?:,\d{3})+(?:\.\d{1,2})?$/.test(text)) {
+    normalized = text;
+    decimal = '.';
+    group = ',';
+    allowGrouping = true;
+  } else if (/^[1-9]\d{0,2}(?:\.\d{3})+(?:,\d{1,2})?$/.test(text)) {
+    normalized = text;
+    decimal = ',';
+    group = '.';
+    allowGrouping = true;
+  } else if (/^[1-9]\d{0,2}(?: \d{3})+(?:[.,]\d{1,2})?$/.test(text)) {
+    normalized = text.replace(',', '.');
+    decimal = '.';
+    group = ',';
+    allowSpaceGrouping = true;
+  } else {
+    return null;
+  }
+
+  const parsed = _CK.parseStrictInputNumber(normalized, {
+    digits: 2,
+    decimal,
+    group,
+    allowGrouping,
+    allowSpaceGrouping,
+    signed: false,
+    min: 0n,
+    max: BigInt(MAX_SALARY_CENTS)
+  });
+  if (parsed.status !== 'ok') return null;
+  return _CK.toSafeIntegerOrThrow(parsed.value);
 }
 
 function normalizeConfig(input = {}) {
@@ -108,56 +142,68 @@ function normalizeConfig(input = {}) {
   return { year, direction, period, salaryCents, municipalPct, regimePct, children, workerType, months };
 }
 
-// Social Werkbonus (Luik A + Luik B) for white-collar / 100% RSZ reference salary S (monthly full-time cents)
+function _formatCommaCents(cents) {
+  return _CK.formatMinorToDecimalString(BigInt(Math.max(0, Math.round(cents))), 2, ',');
+}
+
+function _formatCommaTenths(pct) {
+  const tenths = Math.max(0, Math.min(120, Math.round(pct * 10)));
+  return _CK.formatMinorToDecimalString(BigInt(tenths), 1, ',');
+}
+
+function _evalDateForYear(year) {
+  return year === '2025' ? '2025-06-01' : '2026-06-01';
+}
+
 function computeWerkbonusMonthly(monthlyGrossCents, grossRszMonthlyCents, regimePct, workerType) {
   if (monthlyGrossCents <= 0 || grossRszMonthlyCents <= 0) {
     return { luikA: 0, luikB: 0, socialBonus: 0, fiscalBonusBaseMonthly: 0 };
   }
-  const scale = regimePct / 100;
-  const refS = scale > 0 ? Math.round(monthlyGrossCents / scale) : monthlyGrossCents;
-  const adjFactor = workerType === 'arbeider' ? 1.08 : 1.0;
-  const S = Math.round(refS * adjFactor);
-
-  // Luik A (low wages): <= 2777.83 -> 120.59; 2777.83..3271.48 -> 120.59 - 0.2443*(S - 2777.83)
-  let luikAFt = 0;
-  if (S <= 277783) {
-    luikAFt = 12059;
-  } else if (S <= 327148) {
-    luikAFt = Math.max(0, Math.round(12059 - 0.2443 * (S - 277783)));
+  const grossClamped = clampSalaryCents(monthlyGrossCents, 0);
+  const evalRes = _kitEngine.evaluate({
+    monthlyGrossEur: _formatCommaCents(grossClamped),
+    municipalPct: '7,0',
+    regimePct: String([100, 80, 50].includes(Number(regimePct)) ? Number(regimePct) : 100),
+    children: '0',
+    workerType: workerType === 'arbeider' ? 'arbeider' : 'bediende',
+    months: '12'
+  }, { evaluationDate: _evalDateForYear('2026') });
+  if (!evalRes.actionsAllowed || !evalRes.snapshot) {
+    return { luikA: 0, luikB: 0, socialBonus: 0, fiscalBonusBaseMonthly: 0 };
   }
-
-  // Luik B (very low wages): <= 2175.25 -> 162.62; 2175.25..2777.83 -> 162.62 - 0.2699*(S - 2175.25)
-  let luikBFt = 0;
-  if (S <= 217525) {
-    luikBFt = 16262;
-  } else if (S <= 277783) {
-    luikBFt = Math.max(0, Math.round(16262 - 0.2699 * (S - 217525)));
-  }
-
-  const luikA = Math.round(luikAFt * scale);
-  const luikB = Math.round(luikBFt * scale);
+  const o = evalRes.snapshot.outputs;
+  const luikA = _CK.toSafeIntegerOrThrow(o.luikACents);
+  const luikB = _CK.toSafeIntegerOrThrow(o.luikBCents);
   const rawSocial = luikA + luikB;
-  const socialBonus = Math.min(grossRszMonthlyCents, rawSocial);
-
-  // Fiscal Werkbonus: 33.14% of Luik A + 52.54% of Luik B (scaled if capped by RSZ)
-  const capRatio = rawSocial > 0 ? socialBonus / rawSocial : 0;
-  const effA = luikA * capRatio;
-  const effB = luikB * capRatio;
-  const fiscalBonusBaseMonthly = Math.round(effA * 0.3314 + effB * 0.5254);
-
+  const rszCap = Math.max(0, Math.round(Number(grossRszMonthlyCents)));
+  const socialBonus = Math.min(rszCap, rawSocial);
+  const fiscalBonusBaseMonthly = rawSocial === 0
+    ? 0
+    : (socialBonus === _CK.toSafeIntegerOrThrow(o.socialWerkbonusCents)
+      ? _CK.toSafeIntegerOrThrow(o.fiscalBonusBaseMonthlyCents)
+      : _CK.toSafeIntegerOrThrow(_CK.divRoundBigInt(
+        (BigInt(luikA) * BigInt(_P2026.wbFiscalARateBps) + BigInt(luikB) * BigInt(_P2026.wbFiscalBRateBps)) * BigInt(socialBonus),
+        BigInt(rawSocial) * 10000n,
+        'HALF_UP'
+      )));
   return { luikA, luikB, socialBonus, fiscalBonusBaseMonthly };
 }
 
-// Annual Special Social Security Contribution (BBSZ, single/individual scale)
 function computeAnnualBbszCents(annualTaxableGrossCents) {
-  if (annualTaxableGrossCents <= 1859202) return 0;
-  if (annualTaxableGrossCents <= 2107096) {
-    return Math.min(22310, Math.round(0.09 * (annualTaxableGrossCents - 1859202)));
+  const x = BigInt(Math.max(0, Math.round(Number(annualTaxableGrossCents) || 0)));
+  let total = 0n;
+  let prev = 0n;
+  for (const tier of _P2026.bbszTiers) {
+    const upTo = tier.upTo === null ? x : (x < BigInt(tier.upTo) ? x : BigInt(tier.upTo));
+    const slice = upTo > prev ? upTo - prev : 0n;
+    const rate = BigInt(tier.rateNum);
+    if (slice > 0n && rate > 0n) {
+      total += _CK.divRoundBigInt(slice * rate, 10000n, 'HALF_UP');
+    }
+    if (tier.upTo === null || x <= upTo) break;
+    prev = BigInt(tier.upTo);
   }
-  if (annualTaxableGrossCents <= 6016185) {
-    return Math.min(73128, 22310 + Math.round(0.013 * (annualTaxableGrossCents - 2107096)));
-  }
-  return 73128; // Annual cap EUR 731.28 (EUR 60.94/month)
+  return _CK.toSafeIntegerOrThrow(total);
 }
 
 function calculateFromMonthlyGross(monthlyGrossCentsInput, cfgInput) {
@@ -165,132 +211,88 @@ function calculateFromMonthlyGross(monthlyGrossCentsInput, cfgInput) {
   const rules = YEAR_RULES[cfg.year];
   const monthlyGrossCents = clampSalaryCents(monthlyGrossCentsInput, 0);
 
-  // 1. Personal RSZ (13.07%, 108% base for blue-collar)
-  const rszBaseMonthlyCents = cfg.workerType === 'arbeider'
-    ? Math.round((monthlyGrossCents * BLUE_COLLAR_FACTOR_PCT) / 100)
-    : monthlyGrossCents;
-  const grossRszMonthlyCents = Math.round((rszBaseMonthlyCents * RSZ_RATE_BPS) / 10000);
+  const evalRes = _kitEngine.evaluate({
+    monthlyGrossEur: _formatCommaCents(monthlyGrossCents),
+    municipalPct: _formatCommaTenths(cfg.municipalPct),
+    regimePct: String(cfg.regimePct),
+    children: String(cfg.children),
+    workerType: cfg.workerType,
+    months: String(cfg.months)
+  }, { evaluationDate: _evalDateForYear(cfg.year) });
 
-  // 2. Werkbonus (Social & Fiscal)
-  const wb = computeWerkbonusMonthly(monthlyGrossCents, grossRszMonthlyCents, cfg.regimePct, cfg.workerType);
-  const netRszMonthlyCents = Math.max(0, grossRszMonthlyCents - wb.socialBonus);
+  if (!evalRes.actionsAllowed || !evalRes.snapshot) {
+    throw new Error('Calculator engine rejected payroll input: ' + (evalRes.reason || 'invalid'));
+  }
 
-  // 3. Monthly & Annual Taxable Gross (Bruto belastbaar)
-  const monthlyTaxableGrossCents = Math.max(0, monthlyGrossCents - netRszMonthlyCents);
-  const annualGrossCents = Math.round(monthlyGrossCents * cfg.months);
-  const annualNetRszCents = Math.round(netRszMonthlyCents * cfg.months);
-  const annualTaxableGrossCents = Math.max(0, annualGrossCents - annualNetRszCents);
+  const o = evalRes.snapshot.outputs;
+  const n = key => _CK.toSafeIntegerOrThrow(o[key]);
 
-  // 4. Forfaitaire beroepskosten (30% capped at EUR 6,070 in 2026 / EUR 5,930 in 2025)
-  const annualForfaitCents = Math.min(
-    rules.forfaitCapCents,
-    Math.round((annualTaxableGrossCents * rules.forfaitPct) / 100)
-  );
-  const annualNetTaxableCents = Math.max(0, annualTaxableGrossCents - annualForfaitCents);
+  const grossCents = n('checkedGross');
+  const monthlyNetCents = n('monthlyNetCents');
+  const monthlyTotalTaxCents = n('monthlyTotalTaxCents');
+  const monthlyBbszCents = n('monthlyBbszCents');
 
-  // 5. Progressive Federal IPP Brackets (25% / 40% / 45% / 50%)
-  let annualGrossIppCents = 0;
-  let marginalRatePct = 25;
-  const bracketSlices = rules.brackets.map(b => {
-    const sliceIncome = annualNetTaxableCents > b.fromCents
-      ? Math.min(annualNetTaxableCents, b.upToCents) - b.fromCents
-      : 0;
-    const sliceTax = Math.round((sliceIncome * b.ratePct) / 100);
-    annualGrossIppCents += sliceTax;
-    if (sliceIncome > 0) marginalRatePct = b.ratePct;
-    return {
-      id: b.id,
-      ratePct: b.ratePct,
-      fromCents: b.fromCents,
-      upToCents: b.upToCents,
-      sliceIncomeCents: sliceIncome,
-      sliceTaxCents: sliceTax
-    };
-  });
-  if (annualNetTaxableCents === 0) marginalRatePct = 0;
+  const bracketSlices = (o.bracketSlices || []).map((sl, idx) => ({
+    id: rules.brackets[idx]?.id || ('b' + idx),
+    ratePct: _CK.toSafeIntegerOrThrow(sl.rateNum) / 100,
+    fromCents: _CK.toSafeIntegerOrThrow(sl.from),
+    upToCents: sl.upTo === null ? Infinity : _CK.toSafeIntegerOrThrow(sl.upTo),
+    sliceIncomeCents: _CK.toSafeIntegerOrThrow(sl.taxable),
+    sliceTaxCents: _CK.toSafeIntegerOrThrow(sl.charge)
+  }));
 
-  // 6. Tax-free allowance credit (25% of Belastingvrije som + children supplement)
-  const taxFreeSumCents = rules.taxFreeBaseCents + (CHILDREN_SUPPLEMENTS_CENTS[cfg.children] || 0);
-  const taxFreeCreditCents = Math.round(taxFreeSumCents * 0.25);
-  const ippAfterTaxFreeCents = Math.max(0, annualGrossIppCents - taxFreeCreditCents);
-
-  // 7. Fiscal Werkbonus reduction (capped at annual limit & remaining IPP)
-  const rawFiscalBonusAnnual = Math.min(
-    rules.fiscaleBonusCapCents,
-    Math.round(wb.fiscalBonusBaseMonthly * cfg.months)
-  );
-  const annualFiscalBonusCents = Math.min(ippAfterTaxFreeCents, rawFiscalBonusAnnual);
-  const annualFederalIppCents = Math.max(0, ippAfterTaxFreeCents - annualFiscalBonusCents);
-
-  // 8. Municipal surtax (Gemeentebelasting % of federal IPP)
-  const annualMunicipalCents = Math.round((annualFederalIppCents * cfg.municipalPct) / 100);
-
-  // 9. Special Social Security Contribution (BBSZ)
-  const annualBbszCents = computeAnnualBbszCents(annualTaxableGrossCents);
-
-  // 10. Exact integer-cent conservation on both annual and monthly figures
-  const annualTotalTaxCents = annualFederalIppCents + annualMunicipalCents;
-  const annualTotalDeductionsCents = annualNetRszCents + annualTotalTaxCents + annualBbszCents;
-  const annualNetCents = Math.max(0, annualGrossCents - annualTotalDeductionsCents);
-
-  const monthlyFederalIppCents = Math.round(annualFederalIppCents / cfg.months);
-  const monthlyMunicipalCents = Math.round(annualMunicipalCents / cfg.months);
-  const monthlyBbszCents = Math.round(annualBbszCents / cfg.months);
-  const monthlyTotalTaxCents = monthlyFederalIppCents + monthlyMunicipalCents;
-  const monthlyTotalDeductionsCents = netRszMonthlyCents + monthlyTotalTaxCents + monthlyBbszCents;
-  const monthlyNetCents = monthlyGrossCents - monthlyTotalDeductionsCents;
-
-  // Indicative employer RSZ (~25%)
-  const monthlyEmployerRszCents = Math.round((monthlyGrossCents * EMPLOYER_RSZ_BPS) / 10000);
-  const monthlyEmployerCostCents = monthlyGrossCents + monthlyEmployerRszCents;
-
-  const takeHomePct = monthlyGrossCents > 0 ? (monthlyNetCents / monthlyGrossCents) * 100 : 0;
-  const effectiveTaxPct = monthlyGrossCents > 0 ? ((monthlyTotalTaxCents + monthlyBbszCents) / monthlyGrossCents) * 100 : 0;
+  const takeHomePct = grossCents > 0 ? (monthlyNetCents / grossCents) * 100 : 0;
+  const effectiveTaxPct = grossCents > 0 ? ((monthlyTotalTaxCents + monthlyBbszCents) / grossCents) * 100 : 0;
 
   return {
     config: cfg,
     taxYearLabel: rules.taxYearLabel,
     monthly: {
-      grossCents: monthlyGrossCents,
-      grossRszCents: grossRszMonthlyCents,
-      socialWerkbonusCents: wb.socialBonus,
-      netRszCents: netRszMonthlyCents,
-      taxableGrossCents: monthlyTaxableGrossCents,
-      federalIppCents: monthlyFederalIppCents,
-      municipalCents: monthlyMunicipalCents,
+      grossCents,
+      grossRszCents: n('grossRszMonthlyCents'),
+      socialWerkbonusCents: n('socialWerkbonusCents'),
+      netRszCents: n('netRszMonthlyCents'),
+      taxableGrossCents: n('monthlyTaxableGrossCents'),
+      federalIppCents: n('monthlyFederalIppCents'),
+      municipalCents: n('monthlyMunicipalCents'),
       totalTaxCents: monthlyTotalTaxCents,
       bbszCents: monthlyBbszCents,
-      totalDeductionsCents: monthlyTotalDeductionsCents,
+      totalDeductionsCents: n('monthlyTotalDeductionsCents'),
       netCents: monthlyNetCents,
-      employerRszCents: monthlyEmployerRszCents,
-      employerCostCents: monthlyEmployerCostCents
+      employerRszCents: n('monthlyEmployerRszCents'),
+      employerCostCents: n('monthlyEmployerCostCents')
     },
     annual: {
-      grossCents: annualGrossCents,
-      netRszCents: annualNetRszCents,
-      taxableGrossCents: annualTaxableGrossCents,
-      forfaitCents: annualForfaitCents,
-      netTaxableCents: annualNetTaxableCents,
-      grossIppCents: annualGrossIppCents,
-      taxFreeSumCents,
-      taxFreeCreditCents,
-      fiscalWerkbonusCents: annualFiscalBonusCents,
-      federalIppCents: annualFederalIppCents,
-      municipalCents: annualMunicipalCents,
-      totalTaxCents: annualTotalTaxCents,
-      bbszCents: annualBbszCents,
-      totalDeductionsCents: annualTotalDeductionsCents,
-      netCents: annualNetCents
+      grossCents: n('annualGrossCents'),
+      netRszCents: n('annualNetRszCents'),
+      taxableGrossCents: n('annualTaxableGrossCents'),
+      forfaitCents: n('annualForfaitCents'),
+      netTaxableCents: n('annualNetTaxableCents'),
+      grossIppCents: n('annualGrossIppCents'),
+      taxFreeSumCents: n('taxFreeSumCents'),
+      taxFreeCreditCents: n('taxFreeCreditCents'),
+      fiscalWerkbonusCents: n('annualFiscalBonusCents'),
+      federalIppCents: n('annualFederalIppCents'),
+      municipalCents: n('annualMunicipalCents'),
+      totalTaxCents: n('annualTotalTaxCents'),
+      bbszCents: n('annualBbszCents'),
+      totalDeductionsCents: n('annualTotalDeductionsCents'),
+      netCents: n('annualNetCents')
     },
-    werkbonus: wb,
+    werkbonus: {
+      luikA: n('luikACents'),
+      luikB: n('luikBCents'),
+      socialBonus: n('socialWerkbonusCents'),
+      fiscalBonusBaseMonthly: n('fiscalBonusBaseMonthlyCents')
+    },
     bracketSlices,
-    marginalRatePct,
+    marginalRatePct: n('marginalRatePct'),
     takeHomePct,
     effectiveTaxPct
   };
 }
 
-// Binary search inverse solver: find exact monthly gross cents matching target monthly net cents
+// Monotone binary-search inverse solver over the single-source calculator-kit forward engine
 function solveGrossFromNet(targetMonthlyNetCents, cfgInput) {
   const target = clampSalaryCents(targetMonthlyNetCents, 0);
   if (target <= 0) return calculateFromMonthlyGross(0, cfgInput);
